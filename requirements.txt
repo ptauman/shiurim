@@ -1,0 +1,9 @@
+# Third-party packages, already installed in libs\ for Python 3.12.
+# To rebuild libs\:  python -m pip install --target libs -r requirements.txt
+flask>=3.1,<4
+pyluach>=2.3
+tzdata
+playwright>=1.50
+google-api-python-client>=2.150
+google-auth>=2.30
+google-auth-oauthlib>=1.2

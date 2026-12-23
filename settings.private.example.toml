@@ -1,0 +1,27 @@
+# להעתיק את הקובץ לשם settings.private.toml ולמלא. ההסברים ב-settings.toml.
+
+[accounts]
+sender = "name@example.com"   # החשבון שממנו מפיצים ושולחים את המייל
+owner = "name@example.com"            # לאן נשלח מייל התוצאה
+youtube_channel_id = ""
+
+[whatsapp]
+main_group = ""
+daf_group = ""
+sfat_hebrew_group = ""
+
+[drive]
+archive_folder_id = ""   # ארכיון קובצי המקור הכבדים
+lessons_folder_id = ""   # תיקיית השיעורים
+
+[kolhalashon]
+explorer_url = ""
+rav_site_id = 0
+
+[browser]
+chrome_profile = "Profile 1"               # שם תיקיית הפרופיל (ב-User Data של Chrome), לא השם שמוצג
+profile_account = "name@example.com"   # בדיקת בטיחות: הפרופיל חייב להיות של החשבון הזה
+
+[codex]
+chrome_profile = "Profile 1"     # חלון ה-Chrome ש-Codex עובד בו
+desktop_thread = ""

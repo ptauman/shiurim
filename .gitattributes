@@ -1,0 +1,2 @@
+# Windows misreads the Hebrew in a .cmd file whose lines do not end with CRLF
+*.cmd text eol=crlf

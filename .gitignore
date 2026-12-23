@@ -1,0 +1,46 @@
+# Private and changing data: passwords and tokens (data/secrets), the lessons database, videos, logs.
+# Never remove this line.
+/data/
+
+# Mail addresses, links, ids and group names. The example file beside it is in git.
+/settings.private.toml
+
+# Built from requirements.txt on every computer (260 MB of Windows files)
+/libs/
+
+# ffmpeg.exe and ffprobe.exe are over 100 MB each, more than GitHub accepts
+/tools/ffmpeg/
+
+# Safety net, if a secret or a video is ever saved in the wrong folder
+.env
+.env.*
+*token*.json
+*token*.txt
+*client*secret*.json
+google-client.json
+*.pem
+*.key
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.part
+*.mp4
+*.mov
+*.mkv
+*.mp3
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# The libraries of the form (npm ci brings them again)
+node_modules/
+
+# Personal settings of tools and Windows
+.claude/settings.local.json
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
