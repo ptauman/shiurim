@@ -64,7 +64,7 @@ def check_fields(fields):
     problem = title_problem(fields['title'])
     if problem:
         raise ActionRefused(problem)
-    too_long = len(youtube_title(fields['title'])) - 100
+    too_long = len(youtube_title(fields)) - 100
     if fields['kind'] not in DAILY_KINDS and too_long > 0:       # daily lessons do not go to YouTube
         raise ActionRefused(f'השם ארוך מדי ל-YouTube. צריך לקצר אותו ב-{too_long} תווים לפחות.')
 

@@ -20,11 +20,11 @@ export interface Sending {
 }
 
 const EMPTY = {
-  kind: 'daf' as Kind,
-  language: 'he' as Language,
   detail: '',
   note: '',
   // null: not changed by hand, so the suggestion is shown (and follows the date and the other fields)
+  kind: null as Kind | null,
+  language: null as Language | null,
   title: null as string | null,
   tractate: null as string | null,
   folder: null as string | null,
@@ -36,6 +36,7 @@ const sameDelivery = (key: string) => key.replace(/^whatsapp_[a-z]+_/, 'whatsapp
 export function useNewLesson(state: ServerState, onAdded: (id: number) => Promise<void>) {
   const ask = useQuestion()
   const [draft, setDraft] = useState(EMPTY)
+  const [opening, setOpening] = useState(state.opening)     // what the form opened on
   const [video, setVideo] = useState<Video | null>(null)
   const [looking, setLooking] = useState(false)
   const [steps, setSteps] = useState<PlannedStep[]>([])
@@ -44,8 +45,8 @@ export function useNewLesson(state: ServerState, onAdded: (id: number) => Promis
   const [message, setMessage] = useState('')
   const busy = useRef(false)      // a double click arrives before "sending" is shown
 
-  const { kind } = draft
-  const language: Language = isDaily(kind) ? 'yi' : draft.language
+  const kind = draft.kind ?? opening.kind
+  const language: Language = isDaily(kind) ? 'yi' : draft.language ?? (kind === opening.kind ? opening.language : 'he')
   const tractate = draft.tractate ?? state.today.tractate
   const title = draft.title ?? suggestedTitle(kind, draft.detail, tractate, state.today)
   const folder = draft.folder ?? state.kolhalashon_folders.other_defaults[language]
@@ -87,6 +88,14 @@ export function useNewLesson(state: ServerState, onAdded: (id: number) => Promis
     setDraft(now => ({ ...now, ...changes }))
     setMessage('')            // it spoke about what was there before
   }
+
+  // The page stays open for days: a form that nobody touched follows the clock, and one that was touched stays as it is.
+  const untouched = draft === EMPTY && !video && !looking && !sending && !Object.keys(choices).length
+  useEffect(() => {
+    if (!untouched) return
+    const now = state.opening
+    if (now.kind !== opening.kind || now.language !== opening.language) setOpening(now)
+  }, [state.opening, untouched, opening])
 
   // ── a new day while the form is open ───────────────────────────────────
   const day = useRef(state.today.day)
@@ -210,7 +219,7 @@ export function useNewLesson(state: ServerState, onAdded: (id: number) => Promis
   }, [uploading])
 
   return {
-    draft, fields, title, tractate, folder, language, video, looking, destinations, sending, message,
+    draft, kind, fields, title, tractate, folder, language, video, looking, destinations, sending, message,
     started: Boolean(video || looking || draft.detail.trim() || draft.title !== null),
     change,
     changeKind: (kind: Kind) => change({ kind, detail: '', title: null, folder: null }),

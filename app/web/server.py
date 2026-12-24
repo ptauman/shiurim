@@ -15,6 +15,7 @@ from flask import Flask, jsonify, request, send_from_directory
 
 from app import paths
 from app.lessons import actions, calendar, database, plan
+from app.lessons.schedule import opening
 from app.lessons.naming import KINDS
 from app.lessons.status import LESSON_STATUS, STEP_STATE
 from app.settings import SETTINGS, simulation
@@ -73,6 +74,7 @@ def state():
             step['state_label'] = STEP_STATE[step['state']]
     return jsonify(
         today=calendar.describe_today(),
+        opening=opening(),
         tractates=actions.TRACTATE_NAMES,
         kinds=KINDS,
         kolhalashon_folders=dict(roots=SETTINGS['kolhalashon']['language_folders'],

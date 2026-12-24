@@ -41,6 +41,7 @@ export interface DriveImport {
 }
 
 export interface ServerState {
+  opening: { kind: Kind; language: Language }     // what the form opens on, by day and hour
   today: { day: string; parsha: string; tractate: string }
   tractates: string[]
   kinds: Record<Kind, string>

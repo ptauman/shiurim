@@ -13,7 +13,7 @@ const SELECTED = { '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.m
 
 export function LessonDetails({ form, state }: { form: NewLesson; state: ServerState }) {
   const [noteOpen, setNoteOpen] = useState(false)
-  const { kind } = form.draft
+  const { kind } = form
   const detail = DETAIL[kind]
   const locked = Boolean(form.sending)
 

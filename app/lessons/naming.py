@@ -38,8 +38,18 @@ def archive_name(title, extension):
     return f'{title} קובץ מקור{extension}'
 
 
-def youtube_title(title):
-    return SETTINGS['youtube']['title_template'].format(title=title)
+def title_with_language(lesson):
+    """The name in Drive and on YouTube. Sfat Emet is taught in both languages, and there both go to the same place,
+    so the language is added. WhatsApp and Kol HaLashon keep the plain title: there each language has its own place."""
+    title = lesson['title']
+    written = {'he': ('עברית',), 'yi': ('יידיש', 'אידיש')}[lesson['language']]
+    if lesson['kind'] != 'sfat' or any(word in title.split() for word in written):
+        return title
+    return f'{title} {LANGUAGES[lesson["language"]]}'
+
+
+def youtube_title(lesson):
+    return SETTINGS['youtube']['title_template'].format(title=title_with_language(lesson))
 
 
 def daf_pages(detail):

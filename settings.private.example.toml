@@ -25,3 +25,11 @@ profile_account = "name@example.com"   # בדיקת בטיחות: הפרופיל
 [codex]
 chrome_profile = "Profile 1"     # חלון ה-Chrome ש-Codex עובד בו
 desktop_thread = ""
+
+[opening]
+# על איזה סוג שיעור הטופס נפתח, לפי היום והשעה. מחוץ לשעות האלה: "אחר".
+# days: ראשון עד שבת (בלי days: כל יום). אם to מוקדם מ-from, זה נמשך עד למחרת.
+# kind: daf / chumash / sfat / other. language: he / yi.
+hours = [
+    # { days = ["ראשון"], from = "10:00", to = "11:00", kind = "sfat", language = "he" },
+]

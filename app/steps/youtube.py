@@ -55,7 +55,7 @@ def find_existing(youtube, title, seconds):
 def run(context):
     from googleapiclient.http import MediaFileUpload
 
-    title = naming.youtube_title(context.lesson['title'])
+    title = naming.youtube_title(context.lesson)
     if len(title) > 100 or '<' in title or '>' in title:
         raise StepFailed('כותרת YouTube ארוכה מ-100 תווים או מכילה < >. יש לקצר את שם השיעור.')
     youtube = google.service('youtube', 'v3')

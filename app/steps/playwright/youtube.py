@@ -295,7 +295,7 @@ def try_later(context, uploaded, shown):
 # ── The step ──────────────────────────────────────────────────────────────────────────────────
 
 def run(context):
-    title = naming.youtube_title(context.lesson['title'])
+    title = naming.youtube_title(context.lesson)
     if len(title) > 100 or '<' in title or '>' in title:
         raise StepFailed('כותרת YouTube ארוכה מ-100 תווים או מכילה < >. יש לקצר את שם השיעור.')
     privacy = SETTINGS['youtube']['privacy']

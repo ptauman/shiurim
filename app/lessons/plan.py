@@ -5,7 +5,7 @@ This is the only place that holds the business rules of "what goes where"."""
 import re
 from pathlib import PurePath
 
-from app.lessons.naming import DAILY_KINDS, KINDS, archive_name
+from app.lessons.naming import DAILY_KINDS, KINDS, archive_name, title_with_language
 from app.settings import SETTINGS
 
 
@@ -89,7 +89,7 @@ def drive_lesson_folder(lesson):
 
 def build(lesson):
     """The ordered list of steps. Every step: key, label, action, params."""
-    title = lesson['title']
+    title, drive_title = lesson['title'], title_with_language(lesson)
     extension = source_extension(lesson)
     drive = SETTINGS['drive']
     # Order matters: the delivery lane takes a lesson's steps in this order, so the quick WhatsApp
@@ -108,11 +108,11 @@ def build(lesson):
         file = 'drive' if is_camera(lesson) else 'source'
         steps.append(dict(key='drive_lesson', label=f'Drive · שמירה בתיקיית {KINDS[lesson["kind"]]}',
                           action='drive',
-                          params=dict(file=file, name=title + ('.mp4' if file == 'drive' else extension),
+                          params=dict(file=file, name=drive_title + ('.mp4' if file == 'drive' else extension),
                                       folder_id=drive['lessons_folder_id'], path=drive_lesson_folder(lesson))))
     elif is_camera(lesson):
         steps.append(dict(key='drive_lesson', label='Drive · שמירת גרסת HD', action='drive',
-                          params=dict(file='hd', name=title + '.mp4',
+                          params=dict(file='hd', name=drive_title + '.mp4',
                                       folder_id=drive['lessons_folder_id'], path=drive_lesson_folder(lesson))))
 
     if lesson['kind'] in ('sfat', 'other'):
@@ -128,7 +128,7 @@ def build(lesson):
         steps.append(dict(key='kolhalashon_link', label='קול הלשון · קישור לשיעור באתר', action='kolhalashon_link', params={}))
     if is_camera(lesson):
         steps.append(dict(key='drive_archive', label='Drive · שמירת המקור בארכיון', action='drive',
-                          params=dict(file='source', name=archive_name(title, extension),
+                          params=dict(file='source', name=archive_name(drive_title, extension),
                                       folder_id=drive['archive_folder_id'], path='')))
     steps.append(dict(key='email', label='מייל עם תוצאת ההפצה', action='email', params={}))
     return steps
