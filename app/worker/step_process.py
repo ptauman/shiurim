@@ -34,7 +34,7 @@ if __name__ == '__main__':
     try:
         main(int(sys.argv[1]), sys.argv[2])
     except TryLater as later:
-        emit(result='waiting', reason=str(later), minutes=later.minutes)
+        emit(result='waiting', reason=str(later), minutes=later.minutes, data=later.data)
     except StepUncertain as unclear:
         if unclear.__cause__:
             log_error(f'{type(unclear.__cause__).__name__}: {unclear.__cause__}')

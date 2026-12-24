@@ -76,7 +76,7 @@ def session():
     from playwright.sync_api import sync_playwright
 
     if mode() == 'extension':
-        stop_pausing_workers()
+        correct_playwright()
     with sync_playwright() as playwright:
         if mode() == 'extension':
             browser = connect_extension(playwright)
@@ -99,15 +99,23 @@ def session():
 WORKER_PAUSE = re.compile(r'(this\._client\.send\("Target\.setAutoAttach",\s*\{\s*autoAttach: true,\s*'
                           r'waitForDebuggerOnStart: )true')
 
+# Playwright asks Chrome to report every request a page sends, and Chrome then puts the whole body in the report.
+# When WhatsApp starts to upload a video of 149 MB the report is so big that the connection to the extension breaks,
+# the tab closes and the upload is cut. Measured here, 24.12.2026, with a local page: 14 MB passes, 149 MB breaks,
+# and with the limit below 149 MB passes too. Nothing here reads the bodies, so Chrome is asked to leave them out.
+UPLOAD_REPORT = re.compile(r'(session\.send\("Network\.enable")(\),\s*this\._updateProtocolRequestInterceptionForSession\()')
 
-def stop_pausing_workers():
-    """Correct the Playwright in libs (see WORKER_PAUSE). Does nothing when it is already corrected,
+
+def correct_playwright():
+    """Correct the Playwright in libs (see WORKER_PAUSE and UPLOAD_REPORT). Does nothing when it is already corrected,
     so it also repairs a libs folder that was built again."""
     import playwright
 
     bundle = Path(playwright.__file__).parent / 'driver' / 'package' / 'lib' / 'coreBundle.js'
-    corrected, places = WORKER_PAUSE.subn(r'\1false', bundle.read_bytes().decode('utf-8'))
-    if places:
+    original = bundle.read_bytes().decode('utf-8')
+    corrected = WORKER_PAUSE.sub(r'\1false', original)
+    corrected = UPLOAD_REPORT.sub(r'\1, { maxPostDataSize: 1 }\2', corrected)
+    if corrected != original:
         new = bundle.with_name(bundle.name + '.new')
         new.write_bytes(corrected.encode('utf-8'))
         os.replace(new, bundle)

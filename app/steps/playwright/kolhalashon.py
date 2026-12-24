@@ -307,11 +307,32 @@ def upload(context, page):
 
     form.locator(EDIT_FORM['continue_upload']).click()
     vault = form.frame_locator(UPLOAD_FRAME['frame'])
-    vault.locator(UPLOAD_FRAME['file_input']).set_input_files(str(path))
+    choose_file(vault, path)
     vault.locator(UPLOAD_FRAME['continue']).click()
     context.report(0, 'מעלה לקול הלשון')
     wait_for_upload(context, page)
     return f'הועלה לקול הלשון ל-{" › ".join(folder)} · "{title or lesson["title"]}" · {path.stat().st_size / 1e6:.0f} מ״ב'
+
+
+def choose_file(vault, path):
+    """Give the file to the upload frame, and make sure it took it: only then its "המשך" button appears.
+
+    The frame listens to its file field only once it has finished loading. On 24.12.2026 it loaded slowly, the file
+    was set too early, the frame ignored it and the button stayed hidden."""
+    chooser = vault.locator(UPLOAD_FRAME['file_input'])
+    for attempt in range(6):
+        vault.locator('body').evaluate("""() => new Promise(ready => document.readyState === 'complete' ? ready()
+            : addEventListener('load', () => setTimeout(ready, 300)))""", timeout=60000)
+        if attempt == 0:
+            chooser.set_input_files(str(path))
+        else:                            # the same file again is no change for the browser: only tell the frame again
+            chooser.dispatch_event('change')
+        try:
+            vault.locator(UPLOAD_FRAME['continue']).wait_for(state='visible', timeout=5000)
+            return
+        except Exception:
+            pass                         # still hidden: the frame did not notice the file
+    raise StepFailed('חלון ההעלאה של קול הלשון לא קיבל את הקובץ. לא הועלה כלום, ואפשר ללחוץ "לנסות שוב".')
 
 
 def wait_for_upload(context, page):

@@ -35,6 +35,14 @@ def kill_process_tree(pid):
             pass
 
 
+def turn(candidate):
+    """Who goes first when several lessons wait for the delivery lane: a quick WhatsApp message never waits behind
+    another lesson's heavy upload, and the source for the archive, the slowest one, never holds up another lesson.
+    Otherwise the oldest lesson first."""
+    lesson, step = candidate
+    return not step['key'].startswith('whatsapp_'), step['key'] == 'drive_archive', lesson['id']
+
+
 class Lane:
     def __init__(self, name):
         self.name = name
@@ -104,6 +112,8 @@ class Lane:
             step = plan.find(lesson, self.key)
             label = step['label'] if step else self.key
             safe = step is None or step['action'] in plan.SAFE_TO_RESTART
+            if result and result.get('data'):
+                database.update_lesson(db, self.lesson_id, media_info=dict(lesson['media_info'], **result['data']))
             if self.stopped and not (result and result['result'] == 'done'):
                 state = 'pending' if safe else 'uncertain'
                 detail = ('נעצר באמצע. יתחיל מחדש בהמשך.' if safe
@@ -122,9 +132,6 @@ class Lane:
             elif result['result'] == 'done':
                 database.set_step(db, self.lesson_id, self.key, state='done', percent=100, detail='',
                                   receipt=result.get('receipt') or '')
-                if result.get('data'):
-                    info = dict(lesson['media_info'], **result['data'])
-                    database.update_lesson(db, self.lesson_id, media_info=info)
                 database.log(db, self.lesson_id, f'הושלם: {label} — {result.get("receipt", "")}')
             elif result['result'] == 'waiting':
                 due = time.time() + result['minutes'] * 60
@@ -181,9 +188,7 @@ class Runner:
             candidates = [(lesson, step) for lesson, steps in lessons
                           if (step := database.runnable_step(lesson, steps, lane.name))]
             if candidates:
-                # WhatsApp first, also across lessons: a quick message never waits behind another lesson's
-                # heavy upload. Otherwise the oldest lesson first.
-                lesson, step = min(candidates, key=lambda pair: (not pair[1]['key'].startswith('whatsapp_'), pair[0]['id']))
+                lesson, step = min(candidates, key=turn)
                 lane.start(lesson['id'], step['key'])
 
     def stop(self):

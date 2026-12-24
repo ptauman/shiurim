@@ -8,6 +8,9 @@ The step: look for the lesson among the channel's latest videos. A public copy i
 wait until the whole file is on YouTube -> "publish" -> check in the video list that it has the right visibility.
 Until the "publish" click there is only a draft that nobody sees.
 
+YouTube may show a published video as "pending" for a long time, mostly a heavy one. Then the step asks to be tried
+again later, and remembers the video (media_info['youtube']): the next attempts only look at it, and do not upload.
+
 Element ids and names below come from Studio's page. They do not depend on its language; the texts in VISIBILITY do.
 When Studio changes, this is the place to fix.
 Check without uploading:  python -m app try-step <lesson id> youtube
@@ -20,7 +23,7 @@ from app.connections import browser
 from app.lessons import naming
 from app.lessons.plan import source_extension
 from app.settings import SETTINGS
-from app.steps.common import StepFailed, StepUncertain
+from app.steps.common import StepFailed, StepUncertain, TryLater, log_error
 
 STUDIO = 'https://studio.youtube.com/'
 PAGES_TO_SEARCH = 4                    # 4 x 30 latest videos
@@ -53,6 +56,7 @@ VISIBILITY = {                                       # settings.toml youtube.pri
     'unlisted': ('לא רשום', 'Unlisted'),
     'private': ('פרטי', 'Private'),
 }
+PENDING = ('בהמתנה', 'Pending')                      # published, and YouTube is still working on it
 
 # Runs in the page: the videos in the list, as [{id, title, visibility, duration}].
 READ_ROWS = """rows => rows.map(row => {
@@ -135,16 +139,20 @@ def read_full_rows(page, previous=()):
     raise StepFailed('רשימת הסרטונים של YouTube לא נטענה עד הסוף. לא הועלה כלום.')
 
 
-def find_existing(page, title, seconds):
-    found, rows = [], ()
+def newest_videos(page):
+    videos, rows = [], ()
     for number in range(PAGES_TO_SEARCH):
         rows = read_full_rows(page, previous=rows)
-        found +=[video for video in rows if matches(video, title, seconds)]
+        videos += rows
         next_page = page.locator(VIDEO_LIST['next_page'])
         if number + 1 == PAGES_TO_SEARCH or not next_page.count():
             break
         next_page.first.click()
-    return found
+    return videos
+
+
+def find_existing(page, title, seconds):
+    return [video for video in newest_videos(page) if matches(video, title, seconds)]
 
 
 # ── The upload dialog ─────────────────────────────────────────────────────────────────────────
@@ -243,21 +251,45 @@ def publish(page, video):
         time.sleep(1)
 
 
-def confirm_visibility(page, video, privacy):
-    """The video list must show the new video with the visibility we asked for."""
+def is_visible_as(shown, privacy):
+    return shown.startswith(VISIBILITY[privacy])
+
+
+def wait_for_visibility(page, video, privacy):
+    """What the video list shows for the new video: the visibility we asked for, or the last one seen in the time we
+    wait here ('' = the video is not in the list)."""
     deadline, shown = time.monotonic() + CONFIRM_TIMEOUT_SECONDS, ''
     while time.monotonic() < deadline:
         try:
             browser.navigate(page, videos_url(), STUDIO)
             wait_for_videos(page)
-        except StepFailed:
-            continue            # a slow load says nothing about the video, which is already published
-        shown =next((row['visibility'] for row in read_rows(page) if row['id'] == video), '')
-        if any(shown.startswith(text) for text in VISIBILITY[privacy]):
-            return
+            shown = next((row['visibility'] for row in read_rows(page) if row['id'] == video), '')
+        except Exception as error:      # a slow load says nothing about the video, which is already published
+            log_error(f'video list: {type(error).__name__}: {error}')
+        if is_visible_as(shown, privacy):
+            break
         time.sleep(8)
-    raise StepUncertain(f'הסרטון הועלה, אבל ברשימה של YouTube מופיע "{shown or "לא נמצא"}" ולא '
-                        f'"{VISIBILITY[privacy][0]}". צריך לבדוק: {STUDIO}video/{video}/edit')
+    return shown
+
+
+# ── Published, but not shown as we asked yet ──────────────────────────────────────────────────
+
+def look_again(uploaded):
+    """The published video as the list shows it now, or None when it is not there."""
+    with browser.session() as session:
+        return next((video for video in newest_videos(open_channel(session)) if video['id'] == uploaded['id']), None)
+
+
+def try_later(context, uploaded, shown):
+    """Ask to be tried again later. After youtube.check_wait_hours, or when the list keeps showing something that will
+    not change by itself (a draft, private), a person has to look."""
+    settings = SETTINGS['youtube']
+    expired = time.time() - uploaded['published_at'] > settings['check_wait_hours'] * 3600
+    may_change = not shown or shown.startswith(PENDING) or context.attempts == 1
+    if expired or not may_change:
+        raise StepUncertain(f'הסרטון הועלה, אבל ברשימה של YouTube מופיע "{shown or "לא נמצא"}" ולא '
+                            f'"{VISIBILITY[settings["privacy"]][0]}". צריך לבדוק: {STUDIO}video/{uploaded["id"]}/edit')
+    raise TryLater('הסרטון הועלה, ו-YouTube עוד מעבד אותו.', settings['check_retry_minutes'], dict(youtube=uploaded))
 
 
 # ── The step ──────────────────────────────────────────────────────────────────────────────────
@@ -270,6 +302,19 @@ def run(context):
     if privacy not in VISIBILITY:
         raise StepFailed('settings.toml: youtube.privacy צריך להיות public, unlisted או private.')
 
+    if uploaded := context.lesson['media_info'].get('youtube'):       # an earlier attempt published it
+        context.report(None, 'בודק אם הסרטון כבר זמין ב-YouTube')
+        try:
+            video = look_again(uploaded)
+        except Exception as error:
+            log_error(f'video list: {type(error).__name__}: {error}')
+            try_later(context, uploaded, '')
+        if video and is_visible_as(video['visibility'], privacy):
+            return f'הועלה · https://youtu.be/{video["id"]}'
+        if video or context.attempts > 1:
+            try_later(context, uploaded, video['visibility'] if video else '')
+        # Not in the channel any more, and a person pressed "try again": it was deleted, so upload it again.
+
     with browser.session() as session:
         context.report(None, 'מחפש עותק קיים בערוץ')
         page = open_channel(session)
@@ -277,6 +322,8 @@ def run(context):
         public = [video for video in existing if video['visibility'].startswith(VISIBILITY['public'])]
         if public:
             return f'נמצא עותק ציבורי קיים, לא הועלה שוב · https://youtu.be/{public[0]["id"]}'
+        if pending := [video for video in existing if video['visibility'].startswith(PENDING)]:
+            try_later(context, dict(id=pending[0]['id'], published_at=time.time()), pending[0]['visibility'])
         if existing:
             raise StepFailed(f'נמצא בערוץ סרטון באותו שם, במצב "{existing[0]["visibility"]}": '
                              f'{STUDIO}video/{existing[0]["id"]}/edit — '
@@ -297,5 +344,7 @@ def run(context):
             wait_for_upload(context, page)
         context.report(None, 'מפרסם ב-YouTube')
         publish(page, video)
-        confirm_visibility(page, video, privacy)
+        shown = wait_for_visibility(page, video, privacy)
+    if not is_visible_as(shown, privacy):
+        try_later(context, dict(id=video, published_at=time.time()), shown)
     return f'הועלה · https://youtu.be/{video}'

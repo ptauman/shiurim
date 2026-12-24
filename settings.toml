@@ -45,6 +45,10 @@ other_folder = ""
 title_template = "{title} | מורינו הגה\"ח ר' דניאל חיים אלתר שליט\"א"
 privacy = "public"        # public / unlisted / private
 category_id = "27"        # 27 = Education. רק ל-"api"; בדפדפן נשארת ברירת המחדל של הערוץ
+# אחרי הפרסום YouTube מציג לפעמים "בהמתנה" עד שהוא מסיים לעבד את הסרטון, בעיקר סרטון כבד.
+# בודקים שוב כל כמה דקות, בלי להעלות שוב, ואחרי כך וכך שעות מבקשים שאדם יבדוק.
+check_retry_minutes = 15
+check_wait_hours = 24
 
 
 [kolhalashon]

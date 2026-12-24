@@ -93,7 +93,8 @@ def build(lesson):
     extension = source_extension(lesson)
     drive = SETTINGS['drive']
     # Order matters: the delivery lane takes a lesson's steps in this order, so the quick WhatsApp
-    # messages go out first, and the heavy uploads (Drive, YouTube, Kol HaLashon) come after them.
+    # messages go out first, the uploads (Drive, YouTube, Kol HaLashon) come after them, and the source
+    # for the archive, which takes the longest and nobody waits for, comes last.
     steps = [dict(key='convert', label='הכנת קובצי שמע ווידאו', action='convert',
                   params=dict(outputs=media_needed(lesson)))]
 
@@ -103,10 +104,6 @@ def build(lesson):
         steps.append(dict(key=f'whatsapp_{role}_video', label=f'וואטסאפ · וידאו לקבוצת {group}',
                           action='whatsapp', params=dict(group=group, file='whatsapp', caption=title)))
 
-    if is_camera(lesson):
-        steps.append(dict(key='drive_archive', label='Drive · שמירת המקור בארכיון', action='drive',
-                          params=dict(file='source', name=archive_name(title, extension),
-                                      folder_id=drive['archive_folder_id'], path='')))
     if is_daily(lesson):
         file = 'drive' if is_camera(lesson) else 'source'
         steps.append(dict(key='drive_lesson', label=f'Drive · שמירה בתיקיית {KINDS[lesson["kind"]]}',
@@ -129,6 +126,10 @@ def build(lesson):
                       params=dict(mode=mode, file='hd' if kolhalashon_needs_hd(lesson) else 'source')))
     if mode == 'upload':        # an edited record has its public link already
         steps.append(dict(key='kolhalashon_link', label='קול הלשון · קישור לשיעור באתר', action='kolhalashon_link', params={}))
+    if is_camera(lesson):
+        steps.append(dict(key='drive_archive', label='Drive · שמירת המקור בארכיון', action='drive',
+                          params=dict(file='source', name=archive_name(title, extension),
+                                      folder_id=drive['archive_folder_id'], path='')))
     steps.append(dict(key='email', label='מייל עם תוצאת ההפצה', action='email', params={}))
     return steps
 

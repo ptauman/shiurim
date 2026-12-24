@@ -21,11 +21,14 @@ class StepUncertain(Exception):
 
 
 class TryLater(Exception):
-    """The destination is not ready yet (for example, the daily record is not on the site yet)."""
+    """The destination is not ready yet (for example, the daily record is not on the site yet).
 
-    def __init__(self, reason, minutes):
+    data: what the next attempt has to know. It is kept in lesson['media_info']."""
+
+    def __init__(self, reason, minutes, data=None):
         super().__init__(reason)
         self.minutes = minutes
+        self.data = data
 
 
 @dataclass
